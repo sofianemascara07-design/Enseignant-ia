@@ -39,6 +39,7 @@ import {
 } from '../types';
 import { exportToWordDocx, triggerPrintPdf } from '../utils/exportUtils';
 import { buildApiHeaders, getApiBase } from '../utils/authHeaders';
+import { getSubjectLabel, UiLang } from '../utils/i18n';
 import { DocumentSheet, SheetHeaderConfig } from './DocumentSheet';
 
 export interface ActiveDraft {
@@ -87,6 +88,7 @@ interface AtelierViewProps {
   onIncrementTrial: () => void;
   onOpenActivationModal: () => void;
   onOpenAdminPanel?: () => void;
+  uiLang?: UiLang;
 }
 
 export const AtelierView: React.FC<AtelierViewProps> = ({
@@ -112,7 +114,9 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
   onIncrementTrial,
   onOpenActivationModal,
   onOpenAdminPanel,
+  uiLang = 'fr',
 }) => {
+  const isAr = uiLang === 'ar';
   const topics = ALGERIAN_CEM_CURRICULUM[draft.subject][draft.level] || [];
   const [selectedTopic, setSelectedTopic] = useState<string>(topics[0]?.title || '');
   const [customInstructions, setCustomInstructions] = useState('');
@@ -440,7 +444,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
   const trialsRemaining = Math.max(0, maxTrials - trialsUsed);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div dir={isAr ? 'rtl' : 'ltr'} className={`max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 ${isAr ? 'font-arabic' : ''}`}>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Pedagogical Control Panel */}
         <aside className="no-print lg:col-span-4 space-y-5 bg-white border border-slate-200 rounded-xl p-5">
@@ -450,7 +454,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="font-semibold flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                  <span>Accès Total Administrateur actif</span>
+                  <span>{isAr ? 'صلاحية المشرف الكاملة مفعّلة' : 'Accès Total Administrateur actif'}</span>
                 </div>
                 {onOpenAdminPanel && (
                   <button
@@ -458,12 +462,14 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                     onClick={onOpenAdminPanel}
                     className="font-semibold underline hover:opacity-80 whitespace-nowrap"
                   >
-                    Gérer Abonnés
+                    {isAr ? 'إدارة المشتركين' : 'Gérer Abonnés'}
                   </button>
                 )}
               </div>
               <p className="mt-1 text-[11px] opacity-85">
-                Accès illimité ouvert directement sans publicités ni restriction.
+                {isAr
+                  ? 'دخول مفتوح وغير محدود بدون إعلانات أو قيود.'
+                  : 'Accès illimité ouvert directement sans publicités ni restriction.'}
               </p>
             </div>
           ) : (
@@ -471,34 +477,46 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="font-semibold flex items-center gap-1.5">
                   {isLicensed ? <KeyRound className="w-3.5 h-3.5 text-emerald-700" /> : <Lock className="w-3.5 h-3.5 text-amber-700" />}
-                  <span>{isLicensed ? `Licence Pro active (${licensePlan || 'PRO'})` : `Mode Découverte : ${trialsRemaining}/${maxTrials} essais IA`}</span>
+                  <span>
+                    {isLicensed
+                      ? (isAr ? `اشتراك Pro مفعّل (${licensePlan || 'PRO'})` : `Licence Pro active (${licensePlan || 'PRO'})`)
+                      : (isAr ? `وضع التجربة: ${trialsRemaining}/${maxTrials} محاولات ذكاء اصطناعي` : `Mode Découverte : ${trialsRemaining}/${maxTrials} essais IA`)}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={onOpenActivationModal}
                   className="font-semibold underline hover:opacity-80 whitespace-nowrap"
                 >
-                  {isLicensed ? 'Détails' : 'Activer CCP'}
+                  {isLicensed ? (isAr ? 'التفاصيل' : 'Détails') : (isAr ? 'تفعيل CCP' : 'Activer CCP')}
                 </button>
               </div>
               {!isLicensed && (
                 <p className="mt-1 text-[11px] opacity-85">
-                  L’export Word (.docx), l’impression PDF et la génération illimitée requièrent un code d’activation via CCP / WhatsApp 05 57 76 78 04.
+                  {isAr
+                    ? 'يتطلب تصدير Word وطباعة PDF والتوليد غير المحدود رمز تفعيل عبر CCP / واتساب 05 57 76 78 04.'
+                    : 'L’export Word (.docx), l’impression PDF et la génération illimitée requièrent un code d’activation via CCP / WhatsApp 05 57 76 78 04.'}
                 </p>
               )}
             </div>
           )}
 
           <div>
-            <h2 className="text-base font-semibold text-slate-900">01. Paramètres du programme CEM</h2>
+            <h2 className="text-base font-semibold text-slate-900">
+              {isAr ? '01. إعدادات المنهاج الدراسي (التعليم المتوسط)' : '01. Paramètres du programme CEM'}
+            </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Curriculum officiel algérien (2e génération · 1AM à 4AM)
+              {isAr
+                ? 'المنهاج الجزائري الرسمي (الجيل الثاني · 1AM إلى 4AM)'
+                : 'Curriculum officiel algérien (2e génération · 1AM à 4AM)'}
             </p>
           </div>
 
           {/* Level Selector */}
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">Niveau (Moyen)</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              {isAr ? 'المستوى الدراسي' : 'Niveau (Moyen)'}
+            </label>
             <div className="grid grid-cols-4 gap-1.5 p-1 bg-slate-100 rounded-lg">
               {LEVELS.map((lvl) => (
                 <button
@@ -520,7 +538,9 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
           {/* Subject & Language */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Matière</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                {isAr ? 'المادة' : 'Matière'}
+              </label>
               <select
                 value={draft.subject}
                 onChange={(e) => handleSubjectChange(e.target.value as SubjectType)}
@@ -528,13 +548,15 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
               >
                 {SUBJECTS.map((subj) => (
                   <option key={subj} value={subj}>
-                    {subj}
+                    {getSubjectLabel(subj, uiLang)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Langue de rédaction</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                {isAr ? 'لغة تحرير الوثيقة' : 'Langue de rédaction'}
+              </label>
               <select
                 value={draft.language}
                 onChange={(e) => {
@@ -551,9 +573,9 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 }}
                 className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
               >
-                <option value="fr">Français</option>
-                <option value="ar">Arabe (العربية)</option>
-                <option value="en">Anglais (English)</option>
+                <option value="fr">{isAr ? 'الفرنسية (Français)' : 'Français'}</option>
+                <option value="ar">{isAr ? 'العربية' : 'Arabe (العربية)'}</option>
+                <option value="en">{isAr ? 'الإنجليزية (English)' : 'Anglais (English)'}</option>
               </select>
             </div>
           </div>
@@ -561,7 +583,9 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
           {/* Document Type & Trimester */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Type de support</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                {isAr ? 'نوع الوثيقة' : 'Type de support'}
+              </label>
               <select
                 value={draft.docType}
                 onChange={(e) => {
@@ -578,15 +602,17 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 }}
                 className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
               >
-                <option value="cours">Cours complet</option>
-                <option value="fiche">Fiche pédagogique</option>
-                <option value="examen">Sujet d’examen (/20)</option>
-                <option value="devoir">Devoir surveillé (/20)</option>
-                <option value="exercice">Série d’exercices</option>
+                <option value="cours">{isAr ? 'درس مفصّل' : 'Cours complet'}</option>
+                <option value="fiche">{isAr ? 'مذكرة بيداغوجية' : 'Fiche pédagogique'}</option>
+                <option value="examen">{isAr ? 'موضوع اختبار (/20)' : 'Sujet d’examen (/20)'}</option>
+                <option value="devoir">{isAr ? 'فرض محروس (/20)' : 'Devoir surveillé (/20)'}</option>
+                <option value="exercice">{isAr ? 'سلسلة تمارين' : 'Série d’exercices'}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Trimestre / BEM</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                {isAr ? 'الفصل / الشهادة' : 'Trimestre / BEM'}
+              </label>
               <select
                 value={draft.trimester}
                 onChange={(e) =>
@@ -594,24 +620,32 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 }
                 className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
               >
-                <option value="T1">1er Trimestre</option>
-                <option value="T2">2e Trimestre</option>
-                <option value="T3">3e Trimestre</option>
-                <option value="BEM">Préparation BEM (4AM)</option>
+                <option value="T1">{isAr ? 'الفصل الأول' : '1er Trimestre'}</option>
+                <option value="T2">{isAr ? 'الفصل الثاني' : '2e Trimestre'}</option>
+                <option value="T3">{isAr ? 'الفصل الثالث' : '3e Trimestre'}</option>
+                <option value="BEM">{isAr ? 'تحضير شهادة التعليم المتوسط (4AM)' : 'Préparation BEM (4AM)'}</option>
               </select>
             </div>
           </div>
 
           {draft.docType === 'fiche' && (
             <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 text-[11.5px] text-emerald-950 leading-relaxed">
-              <strong>Mode Fiche Pédagogique Boosté (مذكرة بيداغوجية) :</strong> génère automatiquement la Fiche Synoptique, Compétences & Valeurs, Situation de départ, Tableau complet du Déroulement, Trace écrite et Évaluation.
+              {isAr ? (
+                <>
+                  <strong>وضع المذكرة البيداغوجية المطوّر:</strong> يولّد تلقائياً البطاقة التقنية، الكفاءات والقيم، الوضعية الانطلاقية، جدول سير التعلمات الكامل، الأثر الكتابي والتقويم.
+                </>
+              ) : (
+                <>
+                  <strong>Mode Fiche Pédagogique Boosté (مذكرة بيداغوجية) :</strong> génère automatiquement la Fiche Synoptique, Compétences & Valeurs, Situation de départ, Tableau complet du Déroulement, Trace écrite et Évaluation.
+                </>
+              )}
             </div>
           )}
 
           {/* Official Curriculum Topic Picker */}
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1.5">
-              Chapitre du programme officiel
+              {isAr ? 'وحدة / مقطع من المنهاج الرسمي' : 'Chapitre du programme officiel'}
             </label>
             <select
               value={topics.some((t) => t.title === selectedTopic) ? selectedTopic : '__custom__'}
@@ -631,13 +665,13 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                   {t.trimester} · {t.title}
                 </option>
               ))}
-              <option value="__custom__">Sujet personnalisé...</option>
+              <option value="__custom__">{isAr ? 'موضوع مخصص...' : 'Sujet personnalisé...'}</option>
             </select>
             <input
               type="text"
               value={selectedTopic}
               onChange={(e) => setSelectedTopic(e.target.value)}
-              placeholder="Intitulé précis du cours ou de l’examen"
+              placeholder={isAr ? 'العنوان الدقيق للدرس أو الاختبار' : 'Intitulé précis du cours ou de l’examen'}
               className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
             />
           </div>
@@ -645,11 +679,13 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
           {/* Official Header Fields (الترويسة) */}
           <div className="pt-3 border-t border-slate-200 space-y-2.5">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-              الترويسة الرسمية · En-tête CEM
+              {isAr ? 'الترويسة الرسمية للمؤسسة' : 'الترويسة الرسمية · En-tête CEM'}
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] text-slate-600 mb-1">Direction (مديرية التربية)</label>
+                <label className="block text-[11px] text-slate-600 mb-1">
+                  {isAr ? 'مديرية التربية للولاية' : 'Direction (مديرية التربية)'}
+                </label>
                 <input
                   type="text"
                   value={headerConfig.wilayaDirectorate}
@@ -660,7 +696,9 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-600 mb-1">Année scolaire</label>
+                <label className="block text-[11px] text-slate-600 mb-1">
+                  {isAr ? 'السنة الدراسية' : 'Année scolaire'}
+                </label>
                 <input
                   type="text"
                   value={headerConfig.schoolYear}
@@ -674,7 +712,9 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
 
             <div className="grid grid-cols-3 gap-2.5">
               <div className="col-span-2">
-                <label className="block text-[11px] text-slate-600 mb-1">Établissement (المؤسسة)</label>
+                <label className="block text-[11px] text-slate-600 mb-1">
+                  {isAr ? 'المؤسسة (المتوسطة)' : 'Établissement (المؤسسة)'}
+                </label>
                 <input
                   type="text"
                   value={schoolName}
@@ -683,7 +723,9 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-600 mb-1">Durée (min)</label>
+                <label className="block text-[11px] text-slate-600 mb-1">
+                  {isAr ? 'المدة (دقيقة)' : 'Durée (min)'}
+                </label>
                 <input
                   type="number"
                   min={15}
@@ -705,7 +747,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
           {/* Paper Options (خيارات الورقة) */}
           <div className="pt-3 border-t border-slate-200 space-y-2.5">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-              خيارات الورقة · Options de la feuille
+              {isAr ? 'خيارات الورقة والتصحيح' : 'خيارات الورقة · Options de la feuille'}
             </h3>
 
             <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
@@ -717,7 +759,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 }
                 className="w-4 h-4 accent-emerald-600 rounded"
               />
-              <span>Case Nom, Prénom & Classe (خانة الاسم واللقب)</span>
+              <span>{isAr ? 'خانة الاسم واللقب والقسم' : 'Case Nom, Prénom & Classe (خانة الاسم واللقب)'}</span>
             </label>
 
             <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
@@ -727,7 +769,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 onChange={(e) => setIncludeCorrection(e.target.checked)}
                 className="w-4 h-4 accent-emerald-600 rounded"
               />
-              <span>Inclure Corrigé type & Barème (/20)</span>
+              <span>{isAr ? 'إدراج التصحيح النموذجي وسلّم التنقيط (/20)' : 'Inclure Corrigé type & Barème (/20)'}</span>
             </label>
 
             <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
@@ -739,7 +781,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 }
                 className="w-4 h-4 accent-emerald-600 rounded"
               />
-              <span>Page séparée pour le Corrigé (صفحة التصحيح النموذجي)</span>
+              <span>{isAr ? 'فصل التصحيح النموذجي في صفحة مستقلة' : 'Page séparée pour le Corrigé (صفحة التصحيح النموذجي)'}</span>
             </label>
 
             <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-slate-50/80 text-xs text-slate-800 cursor-pointer">
@@ -752,9 +794,13 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 className="w-4 h-4 accent-emerald-600 rounded mt-0.5"
               />
               <div>
-                <div className="font-semibold">Feuille Questions & Réponses (ورقة أسئلة وإجابة)</div>
+                <div className="font-semibold">
+                  {isAr ? 'ورقة أسئلة وإجابة للتلميذ' : 'Feuille Questions & Réponses (ورقة أسئلة وإجابة)'}
+                </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  Ajoute des lignes pointillées sous chaque question pour répondre sur la feuille.
+                  {isAr
+                    ? 'إضافة أسطر منقطة أسفل كل سؤال للإجابة مباشرة على الورقة.'
+                    : 'Ajoute des lignes pointillées sous chaque question pour répondre sur la feuille.'}
                 </div>
               </div>
             </label>
@@ -766,12 +812,12 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 onChange={(e) => setIncludeDiagram(e.target.checked)}
                 className="w-4 h-4 accent-emerald-600 rounded"
               />
-              <span>Générer un schéma vectoriel intégré</span>
+              <span>{isAr ? 'إنشاء رسم أو مخطط توضيحي مدمج' : 'Générer un schéma vectoriel intégré'}</span>
             </label>
 
             <div>
               <label className="block text-[11px] text-slate-600 mb-1">
-                Formule de clôture (عبارة الختام)
+                {isAr ? 'عبارة الختام' : 'Formule de clôture (عبارة الختام)'}
               </label>
               <input
                 type="text"
@@ -786,13 +832,17 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1.5">
-              Consignes spécifiques (optionnel)
+              {isAr ? 'توجيهات إضافية (اختياري)' : 'Consignes spécifiques (optionnel)'}
             </label>
             <textarea
               rows={2}
               value={customInstructions}
               onChange={(e) => setCustomInstructions(e.target.value)}
-              placeholder="Ex: QCM à cocher, tableau de données, niveau BEM..."
+              placeholder={
+                isAr
+                  ? 'مثال: أسئلة اختيار من متعدد، جدول معطيات، مستوى شهادة التعليم المتوسط...'
+                  : 'Ex: QCM à cocher, tableau de données, niveau BEM...'
+              }
               className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
             />
           </div>
@@ -806,17 +856,17 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
             {isGeneratingDoc ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Rédaction IA en cours...</span>
+                <span>{isAr ? 'جاري التحرير بالذكاء الاصطناعي...' : 'Rédaction IA en cours...'}</span>
               </>
             ) : !isLicensed && trialsUsed >= maxTrials ? (
               <>
                 <Lock className="w-4 h-4" />
-                <span>Débloquer IA Pro (CCP / WhatsApp)</span>
+                <span>{isAr ? 'تفعيل النسخة الكاملة (CCP / واتساب)' : 'Débloquer IA Pro (CCP / WhatsApp)'}</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>Générer avec l’Enseignant IA</span>
+                <span>{isAr ? 'توليد بالذكاء الاصطناعي' : 'Générer avec l’Enseignant IA'}</span>
               </>
             )}
           </button>
@@ -831,12 +881,12 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
           <div className="pt-4 border-t border-slate-200 space-y-3">
             <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
               <PenTool className="w-4 h-4 text-slate-600" />
-              <span>02. Écriture à la main & Papier</span>
+              <span>{isAr ? '02. نمط الخط ونوع الورق' : '02. Écriture à la main & Papier'}</span>
             </h3>
 
             <div>
               <label className="block text-xs text-slate-600 mb-1.5">
-                Style d’écriture ({draft.language.toUpperCase()})
+                {isAr ? `نمط الكتابة (${draft.language.toUpperCase()})` : `Style d’écriture (${draft.language.toUpperCase()})`}
               </label>
               <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg">
                 <button
@@ -848,7 +898,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Imprimé
+                  {isAr ? 'مطبوع' : 'Imprimé'}
                 </button>
                 <button
                   type="button"
@@ -859,7 +909,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Script main
+                  {isAr ? 'خط يدوي' : 'Script main'}
                 </button>
                 <button
                   type="button"
@@ -870,14 +920,16 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Cursive
+                  {isAr ? 'خط متصل' : 'Cursive'}
                 </button>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-slate-600 mb-1.5">Fond de page</label>
+                <label className="block text-xs text-slate-600 mb-1.5">
+                  {isAr ? 'خلفية الورقة' : 'Fond de page'}
+                </label>
                 <select
                   value={draft.paperStyle}
                   onChange={(e) =>
@@ -885,14 +937,16 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                   }
                   className="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900"
                 >
-                  <option value="white">Feuille blanche A4</option>
-                  <option value="seyes">Cahier Seyès (carreaux)</option>
-                  <option value="lined">Feuille lignée</option>
-                  <option value="grid">Papier quadrillé Math</option>
+                  <option value="white">{isAr ? 'ورقة بيضاء A4' : 'Feuille blanche A4'}</option>
+                  <option value="seyes">{isAr ? 'ورقة كراس مربعات' : 'Cahier Seyès (carreaux)'}</option>
+                  <option value="lined">{isAr ? 'ورقة مسطّرة' : 'Feuille lignée'}</option>
+                  <option value="grid">{isAr ? 'ورق ملمتري للرياضيات' : 'Papier quadrillé Math'}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-slate-600 mb-1.5">Couleur d’encre</label>
+                <label className="block text-xs text-slate-600 mb-1.5">
+                  {isAr ? 'لون الحبر' : 'Couleur d’encre'}
+                </label>
                 <select
                   value={draft.inkColor}
                   onChange={(e) =>
@@ -900,9 +954,9 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                   }
                   className="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900"
                 >
-                  <option value="black">Noir classique</option>
-                  <option value="navy">Stylo bleu scolaire</option>
-                  <option value="emerald">Encre verte correction</option>
+                  <option value="black">{isAr ? 'أسود كلاسيكي' : 'Noir classique'}</option>
+                  <option value="navy">{isAr ? 'أزرق مدرسي' : 'Stylo bleu scolaire'}</option>
+                  <option value="emerald">{isAr ? 'أخضر التصحيح' : 'Encre verte correction'}</option>
                 </select>
               </div>
             </div>
@@ -912,7 +966,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
           <div className="pt-4 border-t border-slate-200 space-y-3">
             <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-slate-600" />
-              <span>03. Images, Photos & Schémas</span>
+              <span>{isAr ? '03. الصور والمخططات التوضيحية' : '03. Images, Photos & Schémas'}</span>
             </h3>
 
             <div className="flex gap-2">
@@ -920,7 +974,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 type="text"
                 value={diagramPrompt}
                 onChange={(e) => setDiagramPrompt(e.target.value)}
-                placeholder="Décrire un schéma (triangle Thalès, carte, circuit...)"
+                placeholder={isAr ? 'وصف الشكل (مثلث طالس، خريطة، دارة كهربائية...)' : 'Décrire un schéma (triangle Thalès, carte, circuit...)'}
                 className="flex-1 h-9 px-3 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
               <button
@@ -930,7 +984,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 className="h-9 px-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-medium rounded-lg whitespace-nowrap shrink-0 flex items-center gap-1.5"
               >
                 {isGeneratingDiagram ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                <span>Schéma IA</span>
+                <span>{isAr ? 'رسم ذكي SVG' : 'Schéma IA'}</span>
               </button>
             </div>
 
@@ -948,7 +1002,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 className="h-9 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Importer photo</span>
+                <span>{isAr ? 'استيراد صورة' : 'Importer photo'}</span>
               </button>
 
               {CURATED_ILLUSTRATIONS.slice(0, 2).map((asset) => (
@@ -961,7 +1015,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                   className="h-9 px-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs rounded-lg truncate max-w-[140px]"
                   title={asset.title}
                 >
-                  + {asset.subject}
+                  + {getSubjectLabel(asset.subject, uiLang)}
                 </button>
               ))}
 
@@ -974,7 +1028,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                   className="h-9 px-2.5 text-rose-600 hover:bg-rose-50 text-xs font-medium rounded-lg flex items-center gap-1"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Retirer visuel</span>
+                  <span>{isAr ? 'إزالة الرسم' : 'Retirer visuel'}</span>
                 </button>
               )}
             </div>
@@ -992,7 +1046,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <span>{draft.level}</span>
               <span aria-hidden="true">·</span>
-              <span>{draft.subject}</span>
+              <span>{getSubjectLabel(draft.subject, uiLang)}</span>
               <span aria-hidden="true">·</span>
               <span>{draft.language.toUpperCase()}</span>
             </div>
@@ -1004,7 +1058,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 className="h-9 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg flex items-center gap-1.5 whitespace-nowrap"
               >
                 {isEditing ? <Eye className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
-                <span>{isEditing ? 'Aperçu A4' : 'Éditer texte'}</span>
+                <span>{isEditing ? (isAr ? 'معاينة A4' : 'Aperçu A4') : (isAr ? 'تحرير النص' : 'Éditer texte')}</span>
               </button>
 
               <button
@@ -1013,7 +1067,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 className="h-9 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg flex items-center gap-1.5 whitespace-nowrap"
               >
                 {!isLicensed ? <Lock className="w-3.5 h-3.5 text-amber-600" /> : <Printer className="w-3.5 h-3.5" />}
-                <span>Imprimer / PDF</span>
+                <span>{isAr ? 'طباعة / PDF' : 'Imprimer / PDF'}</span>
               </button>
 
               <button
@@ -1029,7 +1083,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 ) : (
                   <Download className="w-3.5 h-3.5" />
                 )}
-                <span>Word (.docx)</span>
+                <span>{isAr ? 'ملف Word' : 'Word (.docx)'}</span>
               </button>
 
               <button
@@ -1045,7 +1099,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 ) : (
                   <Save className="w-3.5 h-3.5" />
                 )}
-                <span>{saveSuccess ? 'Enregistré' : 'Enregistrer'}</span>
+                <span>{saveSuccess ? (isAr ? 'تم الحفظ' : 'Enregistré') : (isAr ? 'حفظ' : 'Enregistrer')}</span>
               </button>
 
               <button
@@ -1054,7 +1108,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                 className="h-9 px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium rounded-lg flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Share2 className="w-3.5 h-3.5" />
-                <span>Facturer & Partager</span>
+                <span>{isAr ? 'فوترة ومشاركة' : 'Facturer & Partager'}</span>
               </button>
             </div>
           </div>
@@ -1091,31 +1145,35 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
                 <FileText className="w-4 h-4 text-emerald-700" />
-                <span>Partage payant avec un correspondant</span>
+                <span>{isAr ? 'مشاركة مدفوعة مع مراسل' : 'Partage payant avec un correspondant'}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setShowShareModal(false)}
                 className="text-xs text-slate-500 hover:text-slate-900"
               >
-                Fermer
+                {isAr ? 'إغلاق' : 'Fermer'}
               </button>
             </div>
 
             {correspondents.length === 0 ? (
               <p className="text-sm text-slate-600">
-                Ajoutez d’abord un correspondant dans l’onglet <strong>Correspondants</strong> pour lui émettre une facture ou un pack payant.
+                {isAr
+                  ? 'أضف مراسلاً أولاً في تبويب «المراسلون» لإصدار فاتورة أو حزمة مدفوعة.'
+                  : 'Ajoutez d’abord un correspondant dans l’onglet Correspondants pour lui émettre une facture ou un pack payant.'}
               </p>
             ) : (
               <form onSubmit={handleConfirmShare} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Document</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {isAr ? 'الوثيقة' : 'Document'}
+                  </label>
                   <p className="text-sm font-medium text-slate-900 truncate">{draft.title}</p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Correspondant destinataire
+                    {isAr ? 'المراسل المستلم' : 'Correspondant destinataire'}
                   </label>
                   <select
                     value={shareCorrespondentId}
@@ -1133,7 +1191,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Montant à facturer (DZD)
+                    {isAr ? 'المبلغ المطلوب (دج)' : 'Montant à facturer (DZD)'}
                   </label>
                   <input
                     type="number"
@@ -1152,7 +1210,7 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                     onClick={() => setShowShareModal(false)}
                     className="h-9 px-4 text-xs font-medium text-slate-600 hover:text-slate-900"
                   >
-                    Annuler
+                    {isAr ? 'إلغاء' : 'Annuler'}
                   </button>
                   <button
                     type="submit"
@@ -1162,12 +1220,12 @@ export const AtelierView: React.FC<AtelierViewProps> = ({
                     {shareDone ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Facture créée</span>
+                        <span>{isAr ? 'تم إنشاء الفاتورة' : 'Facture créée'}</span>
                       </>
                     ) : isSharing ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <span>Créer la facture DZD</span>
+                      <span>{isAr ? 'إنشاء الفاتورة دج' : 'Créer la facture DZD'}</span>
                     )}
                   </button>
                 </div>

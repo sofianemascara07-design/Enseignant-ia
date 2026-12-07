@@ -3,8 +3,10 @@ import { BookOpen, Download, ExternalLink, Image as ImageIcon, Lock, Search, Tra
 import { CURATED_ILLUSTRATIONS, SUBJECTS } from '../data/algerianCurriculum';
 import { PedagogicDocument, SubjectType } from '../types';
 import { exportToWordDocx } from '../utils/exportUtils';
+import { getSubjectLabel, UiLang } from '../utils/i18n';
 
 interface LibraryViewProps {
+  uiLang?: UiLang;
   documents: PedagogicDocument[];
   isAuthenticated: boolean;
   onRequestSignIn: () => void;
@@ -16,6 +18,7 @@ interface LibraryViewProps {
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
+  uiLang = 'fr',
   documents,
   isAuthenticated,
   onRequestSignIn,
@@ -25,6 +28,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   isActivated,
   onOpenActivation,
 }) => {
+  const isAr = uiLang === 'ar';
   const [searchQuery, setSearchQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState<SubjectType | 'all'>('all');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -42,14 +46,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   }, [documents, searchQuery, subjectFilter]);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+    <div dir={isAr ? 'rtl' : 'ltr'} className={`max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10 ${isAr ? 'font-arabic' : ''}`}>
       {/* Saved Teacher Documents */}
       <section className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Bibliothèque pédagogique</h1>
+            <h1 className="text-2xl font-bold text-slate-900">
+              {isAr ? 'المكتبة البيداغوجية' : 'Bibliothèque pédagogique'}
+            </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Vos cours, fiches, devoirs et sujets d’examens CEM sauvegardés et prêts à imprimer.
+              {isAr
+                ? 'دروسك ومذكراتك وفروضك واختباراتك للمتوسط المحفوظة والجاهزة للطباعة.'
+                : 'Vos cours, fiches, devoirs et sujets d’examens CEM sauvegardés et prêts à imprimer.'}
             </p>
           </div>
 
@@ -60,7 +68,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher un titre, 4AM..."
+                placeholder={isAr ? 'ابحث عن عنوان أو مستوى...' : 'Rechercher un titre, 4AM...'}
                 className="h-10 pl-9 pr-3 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
             </div>
@@ -70,10 +78,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               onChange={(e) => setSubjectFilter(e.target.value as SubjectType | 'all')}
               className="h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg text-slate-700"
             >
-              <option value="all">Toutes les matières</option>
+              <option value="all">{isAr ? 'كل المواد' : 'Toutes les matières'}</option>
               {SUBJECTS.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {getSubjectLabel(s, uiLang)}
                 </option>
               ))}
             </select>
@@ -84,36 +92,42 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
             <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
             <h2 className="text-base font-semibold text-slate-900">
-              Connectez-vous pour accéder à votre bibliothèque cloud
+              {isAr ? 'سجّل الدخول للوصول إلى مكتبتك السحابية' : 'Connectez-vous pour accéder à votre bibliothèque cloud'}
             </h2>
             <p className="text-sm text-slate-500 max-w-md mx-auto">
-              Vos cours, fiches pédagogiques et sujets d’examens seront synchronisés de manière sécurisée avec votre compte enseignant.
+              {isAr
+                ? 'تتم مزامنة دروسك ومذكراتك واختباراتك بشكل آمن مع حساب الأستاذ الخاص بك.'
+                : 'Vos cours, fiches pédagogiques et sujets d’examens seront synchronisés de manière sécurisée avec votre compte enseignant.'}
             </p>
             <button
               type="button"
               onClick={onRequestSignIn}
               className="h-10 px-5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg"
             >
-              Se connecter avec Google
+              {isAr ? 'الدخول بحساب Google' : 'Se connecter avec Google'}
             </button>
           </div>
         ) : filteredDocs.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
-            <p className="text-sm font-medium text-slate-900">Aucun document enregistré pour le moment</p>
+            <p className="text-sm font-medium text-slate-900">
+              {isAr ? 'لا توجد وثائق مسجلة حالياً' : 'Aucun document enregistré pour le moment'}
+            </p>
             <p className="text-xs text-slate-500">
-              Générez un cours, une fiche ou un sujet d’examen dans l’Atelier IA puis cliquez sur « Enregistrer ».
+              {isAr
+                ? 'أنشئ درساً أو مذكرة أو موضوع اختبار في الورشة ثم اضغط على «حفظ».'
+                : 'Générez un cours, une fiche ou un sujet d’examen dans l’Atelier IA puis cliquez sur « Enregistrer ».'}
             </p>
           </div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <table className="w-full text-left border-collapse">
+            <table className={`w-full border-collapse ${isAr ? 'text-right' : 'text-left'}`}>
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-                  <th className="py-3 px-4">Titre du document</th>
-                  <th className="py-3 px-4">Programme CEM</th>
-                  <th className="py-3 px-4">Style</th>
-                  <th className="py-3 px-4 text-right">Tarif</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{isAr ? 'عنوان الوثيقة' : 'Titre du document'}</th>
+                  <th className="py-3 px-4">{isAr ? 'المنهاج' : 'Programme CEM'}</th>
+                  <th className="py-3 px-4">{isAr ? 'النمط' : 'Style'}</th>
+                  <th className="py-3 px-4 text-right">{isAr ? 'السعر' : 'Tarif'}</th>
+                  <th className="py-3 px-4 text-right">{isAr ? 'إجراءات' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -123,14 +137,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       {doc.title}
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
-                      {doc.level} · {doc.subject} · {doc.docType}
+                      {doc.level} · {getSubjectLabel(doc.subject, uiLang)} · {doc.docType}
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">
                       {doc.language.toUpperCase()} ·{' '}
-                      {doc.handwritingMode === 'standard' ? 'Imprimé' : 'Manuscrit'}
+                      {doc.handwritingMode === 'standard'
+                        ? isAr ? 'مطبوع' : 'Imprimé'
+                        : isAr ? 'خط اليد' : 'Manuscrit'}
                     </td>
                     <td className="py-3 px-4 text-right font-mono-tabular text-xs text-slate-700 whitespace-nowrap">
-                      {doc.priceDzd > 0 ? `${doc.priceDzd.toLocaleString('fr-DZ')} DZD` : 'Gratuit'}
+                      {doc.priceDzd > 0
+                        ? `${doc.priceDzd.toLocaleString('fr-DZ')} DZD`
+                        : isAr ? 'مجاني' : 'Gratuit'}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
@@ -140,7 +158,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           className="h-8 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 rounded-md inline-flex items-center gap-1"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Ouvrir</span>
+                          <span>{isAr ? 'فتح' : 'Ouvrir'}</span>
                         </button>
                         <button
                           type="button"
@@ -174,7 +192,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           type="button"
                           onClick={() => onDeleteDocument(doc.id)}
                           className="h-8 px-2 text-xs text-rose-600 hover:bg-rose-50 rounded-md"
-                          title="Supprimer"
+                          title={isAr ? 'حذف' : 'Supprimer'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -192,10 +210,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       <section className="space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Banque d’images et planches scientifiques CEM
+            {isAr ? 'بنك الصور والرسومات العلمية للمتوسط' : 'Banque d’images et planches scientifiques CEM'}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Illustrations haute résolution prêtes à insérer dans vos cours, fiches et sujets d’examens.
+            {isAr
+              ? 'رسومات تعليمية جاهزة للإدراج في الدروس والمذكرات ومواضيع الاختبارات.'
+              : 'Illustrations haute résolution prêtes à insérer dans vos cours, fiches et sujets d’examens.'}
           </p>
         </div>
 
@@ -224,7 +244,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                 <div>
                   <div className="text-xs text-slate-500 mb-1">
-                    {item.subject} · {item.levelHint}
+                    {getSubjectLabel(item.subject, uiLang)} · {item.levelHint}
                   </div>
                   <h3 className="text-sm font-semibold text-slate-900">{item.title}</h3>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">{item.caption}</p>
@@ -234,7 +254,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   onClick={() => onInsertIllustration(item.imagePath)}
                   className="w-full h-9 px-3 border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium rounded-lg whitespace-nowrap"
                 >
-                  Insérer dans l’Atelier
+                  {isAr ? 'إدراج في الورشة' : 'Insérer dans l’Atelier'}
                 </button>
               </div>
             </article>

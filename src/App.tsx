@@ -18,6 +18,7 @@ import {
   CreditCard,
   Download,
   KeyRound,
+  Languages,
   Loader2,
   LogIn,
   LogOut,
@@ -54,6 +55,7 @@ import {
   TrimesterType,
 } from './types';
 import { ADMIN_PIN_STORAGE_KEY, ADMIN_TOKEN_STORAGE_KEY, buildApiHeaders, getApiBase, parseJsonSafe } from './utils/authHeaders';
+import { UI_LANG_STORAGE_KEY, UiLang } from './utils/i18n';
 import { makeSubscriberIdForEmail, normalizeSubscriberEmail } from './utils/subscriberId';
 
 type AppTab = 'atelier' | 'flashcards' | 'videos' | 'grades' | 'library' | 'correspondents' | 'curriculum';
@@ -154,6 +156,28 @@ interface StoredLicense {
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('atelier');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [uiLang, setUiLang] = useState<UiLang>(() => {
+    try {
+      return localStorage.getItem(UI_LANG_STORAGE_KEY) === 'ar' ? 'ar' : 'fr';
+    } catch {
+      return 'fr';
+    }
+  });
+  const isAr = uiLang === 'ar';
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(UI_LANG_STORAGE_KEY, uiLang);
+    } catch {
+      // Ignore storage errors
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.dir = uiLang === 'ar' ? 'rtl' : 'ltr';
+      document.documentElement.lang = uiLang;
+    }
+  }, [uiLang]);
+
+  const toggleUiLang = () => setUiLang((prev) => (prev === 'ar' ? 'fr' : 'ar'));
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -1066,41 +1090,53 @@ export default function App() {
   };
 
   const navItems: { id: AppTab; label: string }[] = [
-    { id: 'atelier', label: 'Atelier IA' },
-    { id: 'flashcards', label: 'Flashcards' },
-    { id: 'videos', label: 'Vidéos Anglais' },
-    { id: 'grades', label: 'Notes OCR' },
-    { id: 'library', label: 'Bibliothèque' },
-    { id: 'correspondents', label: 'Correspondants' },
-    { id: 'curriculum', label: 'Programme CEM' },
+    { id: 'atelier', label: isAr ? 'ورشة الذكاء الاصطناعي' : 'Atelier IA' },
+    { id: 'flashcards', label: isAr ? 'البطاقات التعليمية' : 'Flashcards' },
+    { id: 'videos', label: isAr ? 'فيديوهات الإنجليزية' : 'Vidéos Anglais' },
+    { id: 'grades', label: isAr ? 'كشف النقاط OCR' : 'Notes OCR' },
+    { id: 'library', label: isAr ? 'المكتبة' : 'Bibliothèque' },
+    { id: 'correspondents', label: isAr ? 'المراسلون' : 'Correspondants' },
+    { id: 'curriculum', label: isAr ? 'منهاج المتوسط' : 'Programme CEM' },
   ];
 
-  const planPrices = {
-    MENSUEL: '1 500 DZD / Mois',
-    TRIMESTRE: '3 500 DZD / Trimestre',
-    ANNUEL: '8 000 DZD / Année',
-  };
+  const planPrices = isAr
+    ? {
+        MENSUEL: '1 500 دج / شهر',
+        TRIMESTRE: '3 500 دج / فصل',
+        ANNUEL: '8 000 دج / سنة',
+      }
+    : {
+        MENSUEL: '1 500 DZD / Mois',
+        TRIMESTRE: '3 500 DZD / Trimestre',
+        ANNUEL: '8 000 DZD / Année',
+      };
 
-  const whatsappPaymentText = `Salam, je souhaite activer Madrassati CEM Pro (${planPrices[selectedPlanOption]}). Voici mon reçu de paiement CCP / BaridiMob.${user?.email ? ` Email : ${user.email}` : ''}`;
+  const whatsappPaymentText = isAr
+    ? `السلام عليكم، أرغب في تفعيل حساب Madrassati CEM Pro (${planPrices[selectedPlanOption]}). إليكم وصل الدفع عبر CCP / بريدي موب.${user?.email ? ` البريد: ${user.email}` : ''}`
+    : `Salam, je souhaite activer Madrassati CEM Pro (${planPrices[selectedPlanOption]}). Voici mon reçu de paiement CCP / BaridiMob.${user?.email ? ` Email : ${user.email}` : ''}`;
   const whatsappPaymentHref = `https://wa.me/${WHATSAPP_E164}?text=${encodeURIComponent(whatsappPaymentText)}`;
-  const whatsappFloatHref = `https://wa.me/${WHATSAPP_E164}?text=${encodeURIComponent('Salam, je souhaite des informations ou un code d’activation Madrassati CEM Pro.')}`;
+  const whatsappFloatHref = `https://wa.me/${WHATSAPP_E164}?text=${encodeURIComponent(
+    isAr
+      ? 'السلام عليكم، أرغب في معلومات أو رمز تفعيل Madrassati CEM Pro.'
+      : 'Salam, je souhaite des informations ou un code d’activation Madrassati CEM Pro.'
+  )}`;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div dir={isAr ? 'rtl' : 'ltr'} className={`min-h-screen bg-slate-50 text-slate-900 flex flex-col ${isAr ? 'font-arabic' : ''}`}>
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="no-print sticky top-0 z-40 bg-white border-b border-slate-200">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-6">
           {/* Zone 1: Single-element Brand Wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('atelier')}
             className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
-            Madrassati CEM
+            {isAr ? 'مدرستي CEM' : 'Madrassati CEM'}
           </button>
 
-          {/* Zone 2: 4 single-line navigation links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
+          {/* Zone 2: Navigation links */}
+          <nav className="hidden lg:flex items-center gap-5 text-sm font-medium">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -1117,8 +1153,18 @@ export default function App() {
             ))}
           </nav>
 
-          {/* Zone 3: 1-Click Direct Cards + Admin Quick Access + Install/Share + Primary Action */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Zone 3: Language Switch + Direct Cards + Admin Quick Access + Install/Share + Primary Action */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleUiLang}
+              className="h-9 px-2.5 border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              title={isAr ? 'Passer en Français' : 'التبديل إلى اللغة العربية'}
+            >
+              <Languages className="w-3.5 h-3.5 text-emerald-700" />
+              <span>{isAr ? 'FR' : 'عربي'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -1126,10 +1172,10 @@ export default function App() {
                 setFlashcardsDirectSignal((n) => n + 1);
               }}
               className="h-9 px-2.5 sm:px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs"
-              title="Accès direct 1 clic : kids-flashcards.com sans publicités"
+              title={isAr ? 'دخول مباشر بنقرة واحدة إلى kids-flashcards.com بدون إعلانات' : 'Accès direct 1 clic : kids-flashcards.com sans publicités'}
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Cartes Direct</span>
+              <span className="hidden sm:inline">{isAr ? 'بطاقات مباشرة' : 'Cartes Direct'}</span>
             </button>
             {isAdmin ? (
               <button
@@ -1139,10 +1185,10 @@ export default function App() {
                   setActiveTab('correspondents');
                 }}
                 className="h-9 px-2.5 sm:px-3 bg-emerald-50 border border-emerald-300 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                title="Panneau Admin : Clés CCP, Accès Total & Abonnés"
+                title={isAr ? 'لوحة الإدارة: مفاتيح CCP والمشتركين' : 'Panneau Admin : Clés CCP, Accès Total & Abonnés'}
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                <span className="hidden sm:inline">Admin · Clés</span>
+                <span className="hidden sm:inline">{isAr ? 'الإدارة · المفاتيح' : 'Admin · Clés'}</span>
               </button>
             ) : (
               <button
@@ -1152,13 +1198,13 @@ export default function App() {
                   setShowAdminPinModal(true);
                 }}
                 className="h-9 px-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                title="Accès direct Administrateur"
+                title={isAr ? 'دخول مباشر للمشرف' : 'Accès direct Administrateur'}
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                <span className="hidden sm:inline">Admin</span>
+                <span className="hidden sm:inline">{isAr ? 'المشرف' : 'Admin'}</span>
               </button>
             )}
-            <PWAInstallAndShareControl />
+            <PWAInstallAndShareControl uiLang={uiLang} />
             {user ? (
               <button
                 type="button"
@@ -1166,25 +1212,25 @@ export default function App() {
                 className="h-9 px-3.5 border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium rounded-lg inline-flex items-center gap-2 whitespace-nowrap shrink-0"
                 title={user.email || ''}
               >
-                <span className="max-w-[130px] truncate">{user.displayName || 'Enseignant'}</span>
+                <span className="max-w-[130px] truncate">{user.displayName || (isAr ? 'أستاذ' : 'Enseignant')}</span>
                 <LogOut className="w-3.5 h-3.5 text-slate-500" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleSignIn}
-                className="h-9 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                className="h-9 px-3 sm:px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-2 whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>Connexion Google</span>
+                <span>{isAr ? 'دخول Google' : 'Connexion Google'}</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="md:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-700"
-              aria-label="Menu"
+              className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-700"
+              aria-label={isAr ? 'القائمة' : 'Menu'}
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -1193,7 +1239,7 @@ export default function App() {
 
         {/* Mobile Nav Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 flex flex-wrap gap-2">
+          <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 flex flex-wrap gap-2">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -1227,6 +1273,7 @@ export default function App() {
       <main className="flex-1 pb-20">
         {activeTab === 'atelier' && (
           <AtelierView
+            uiLang={uiLang}
             draft={draft}
             onUpdateDraft={setDraft}
             schoolName={schoolName}
@@ -1310,6 +1357,7 @@ export default function App() {
 
         {activeTab === 'grades' && (
           <GradesOcrView
+            uiLang={uiLang}
             isAdmin={isAdmin}
             isLicensed={isLicensed}
             adminToken={adminToken}
@@ -1323,6 +1371,7 @@ export default function App() {
 
         {activeTab === 'library' && (
           <LibraryView
+            uiLang={uiLang}
             documents={documents}
             isAuthenticated={Boolean(user)}
             onRequestSignIn={handleSignIn}
@@ -1363,7 +1412,7 @@ export default function App() {
         )}
 
         {activeTab === 'curriculum' && (
-          <CurriculumView onSelectTopicForAtelier={handleSelectTopicForAtelier} />
+          <CurriculumView uiLang={uiLang} onSelectTopicForAtelier={handleSelectTopicForAtelier} />
         )}
       </main>
 
@@ -1390,8 +1439,12 @@ export default function App() {
                   <ShieldCheck className="w-4 h-4 text-emerald-700" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">Accès Direct Administrateur</h2>
-                  <p className="text-[11px] text-slate-500">Accès total sans publicités ni blocage</p>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    {isAr ? 'دخول مباشر للمشرف' : 'Accès Direct Administrateur'}
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    {isAr ? 'دخول كامل بدون إعلانات أو حظر' : 'Accès total sans publicités ni blocage'}
+                  </p>
                 </div>
               </div>
               <button
@@ -1399,7 +1452,7 @@ export default function App() {
                 onClick={() => setShowAdminPinModal(false)}
                 className="text-xs text-slate-500 hover:text-slate-900"
               >
-                Fermer
+                {isAr ? 'إغلاق' : 'Fermer'}
               </button>
             </div>
 
@@ -1414,7 +1467,13 @@ export default function App() {
                   setQuickAdminPin('');
                   setShowAdminPinModal(false);
                 } catch (err) {
-                  setQuickAdminError(err instanceof Error ? err.message : 'Code PIN incorrect.');
+                  setQuickAdminError(
+                    err instanceof Error
+                      ? err.message
+                      : isAr
+                        ? 'رمز PIN غير صحيح.'
+                        : 'Code PIN incorrect.'
+                  );
                 } finally {
                   setQuickAdminBusy(false);
                 }
@@ -1427,7 +1486,7 @@ export default function App() {
                 required
                 value={quickAdminPin}
                 onChange={(e) => setQuickAdminPin(e.target.value)}
-                placeholder="Entrez le code PIN Admin"
+                placeholder={isAr ? 'أدخل رمز PIN المشرف' : 'Entrez le code PIN Admin'}
                 className="w-full h-10 px-3 text-sm font-mono-tabular border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
               />
               {quickAdminError && (
@@ -1441,7 +1500,7 @@ export default function App() {
                 className="w-full h-10 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5"
               >
                 {quickAdminBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-                <span>Ouvrir l’accès total Admin</span>
+                <span>{isAr ? 'فتح الصلاحية الكاملة للمشرف' : 'Ouvrir l’accès total Admin'}</span>
               </button>
             </form>
           </div>
@@ -1459,10 +1518,12 @@ export default function App() {
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Activation Pro — CCP / BaridiMob & WhatsApp
+                    {isAr ? 'تفعيل النسخة الكاملة — CCP / بريدي موب وواتساب' : 'Activation Pro — CCP / BaridiMob & WhatsApp'}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Débloquez l’IA illimitée, l’export Word (.docx) et l’impression PDF A4
+                    {isAr
+                      ? 'افتح الذكاء الاصطناعي غير المحدود وتصدير Word وطباعة PDF A4'
+                      : 'Débloquez l’IA illimitée, l’export Word (.docx) et l’impression PDF A4'}
                   </p>
                 </div>
               </div>
@@ -1471,23 +1532,29 @@ export default function App() {
                 onClick={() => setShowActivationModal(false)}
                 className="text-xs text-slate-500 hover:text-slate-900"
               >
-                Fermer
+                {isAr ? 'إغلاق' : 'Fermer'}
               </button>
             </div>
 
             {serverAccess?.suspended && (
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-                <strong>Abonnement suspendu :</strong>{' '}
+                <strong>{isAr ? 'تم تعليق الاشتراك:' : 'Abonnement suspendu :'}</strong>{' '}
                 {serverAccess.message ||
-                  'Votre accès a été désactivé par l’administrateur. Contactez WhatsApp 05 57 76 78 04.'}
+                  (isAr
+                    ? 'تم تعطيل حسابك من طرف المشرف. تواصل عبر واتساب 05 57 76 78 04.'
+                    : 'Votre accès a été désactivé par l’administrateur. Contactez WhatsApp 05 57 76 78 04.')}
               </div>
             )}
 
             {isAdmin && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
                 <div>
-                  <div className="font-bold">Accès Total Administrateur actif</div>
-                  <div>Toutes les fonctionnalités sont ouvertes sans restriction.</div>
+                  <div className="font-bold">
+                    {isAr ? 'صلاحية المشرف الكاملة مفعّلة' : 'Accès Total Administrateur actif'}
+                  </div>
+                  <div>
+                    {isAr ? 'جميع الميزات مفتوحة دون أي قيود.' : 'Toutes les fonctionnalités sont ouvertes sans restriction.'}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -1498,7 +1565,7 @@ export default function App() {
                   }}
                   className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold whitespace-nowrap"
                 >
-                  Gérer Abonnés
+                  {isAr ? 'إدارة المشتركين' : 'Gérer Abonnés'}
                 </button>
               </div>
             )}
@@ -1507,21 +1574,29 @@ export default function App() {
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                 <div>
-                  <div className="font-bold">Licence active : {licenseInfo.plan}</div>
-                  <div>Code : <span className="font-mono-tabular">{licenseInfo.code}</span> · Valable jusqu’au {licenseInfo.expiresAt}</div>
+                  <div className="font-bold">
+                    {isAr ? `اشتراك مفعّل: ${licenseInfo.plan}` : `Licence active : ${licenseInfo.plan}`}
+                  </div>
+                  <div>
+                    {isAr ? 'الرمز:' : 'Code :'}{' '}
+                    <span className="font-mono-tabular">{licenseInfo.code}</span> ·{' '}
+                    {isAr ? `صالح إلى غاية ${licenseInfo.expiresAt}` : `Valable jusqu’au ${licenseInfo.expiresAt}`}
+                  </div>
                 </div>
               </div>
             )}
 
             {/* Step 1: Plan Selection */}
             <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-800">1. Choisissez votre formule (DZD)</div>
+              <div className="text-xs font-bold text-slate-800">
+                {isAr ? '1. اختر باقة الاشتراك (بالدينار الجزائري)' : '1. Choisissez votre formule (DZD)'}
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    { id: 'MENSUEL', label: 'Mensuel', price: '1 500 DZD' },
-                    { id: 'TRIMESTRE', label: 'Trimestre', price: '3 500 DZD' },
-                    { id: 'ANNUEL', label: 'Annuel', price: '8 000 DZD' },
+                    { id: 'MENSUEL', label: isAr ? 'شهري' : 'Mensuel', price: isAr ? '1 500 دج' : '1 500 DZD' },
+                    { id: 'TRIMESTRE', label: isAr ? 'فصلي' : 'Trimestre', price: isAr ? '3 500 دج' : '3 500 DZD' },
+                    { id: 'ANNUEL', label: isAr ? 'سنوي' : 'Annuel', price: isAr ? '8 000 دج' : '8 000 DZD' },
                   ] as const
                 ).map((p) => (
                   <button
@@ -1545,10 +1620,12 @@ export default function App() {
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                 <CreditCard className="w-4 h-4 text-emerald-700" />
-                <span>2. Paiement local CCP / BaridiMob / Edahabia</span>
+                <span>{isAr ? '2. الدفع المحلي CCP / بريدي موب / الذهبية' : '2. Paiement local CCP / BaridiMob / Edahabia'}</span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Pas besoin de carte internationale. Effectuez votre versement en Dinars Algériens (CCP / BaridiMob), puis cliquez ci-dessous pour envoyer la photo du reçu sur WhatsApp et recevoir immédiatement votre code d’activation.
+                {isAr
+                  ? 'لا حاجة لبطاقة بنكية دولية. قم بالدفع بالدينار الجزائري عبر CCP أو بريدي موب، ثم أرسل صورة الوصل عبر واتساب لتصلك شيفرة التفعيل فوراً.'
+                  : 'Pas besoin de carte internationale. Effectuez votre versement en Dinars Algériens (CCP / BaridiMob), puis cliquez ci-dessous pour envoyer la photo du reçu sur WhatsApp et recevoir immédiatement votre code d’activation.'}
               </p>
               <a
                 href={whatsappPaymentHref}
@@ -1557,19 +1634,24 @@ export default function App() {
                 className="w-full h-11 px-4 bg-[#16A34A] hover:bg-[#15803D] text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
               >
                 <MessageCircle className="w-4 h-4 fill-white text-white" />
-                <span>Envoyer le reçu sur WhatsApp ({WHATSAPP_NUMBER_DISPLAY})</span>
+                <span>
+                  {isAr
+                    ? `إرسال الوصل عبر واتساب (${WHATSAPP_NUMBER_DISPLAY})`
+                    : `Envoyer le reçu sur WhatsApp (${WHATSAPP_NUMBER_DISPLAY})`}
+                </span>
               </a>
             </div>
 
             {/* Step 3: Enter Activation Code */}
             <form onSubmit={handleVerifyActivationCode} className="space-y-2.5 pt-2 border-t border-slate-100">
               <label className="block text-xs font-bold text-slate-800">
-                3. Entrez votre code d’activation reçu sur WhatsApp
+                {isAr ? '3. أدخل رمز التفعيل المستلم عبر واتساب' : '3. Entrez votre code d’activation reçu sur WhatsApp'}
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   required
+                  dir="ltr"
                   value={codeInput}
                   onChange={(e) => setCodeInput(e.target.value)}
                   placeholder="CEM-TRIMESTRE-20270215-XXXXXXXX"
@@ -1581,7 +1663,7 @@ export default function App() {
                   className="h-10 px-4 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   {verifyingCode ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-                  <span>Activer</span>
+                  <span>{isAr ? 'تفعيل' : 'Activer'}</span>
                 </button>
               </div>
               {activationError && (
@@ -1607,10 +1689,16 @@ export default function App() {
                   try {
                     await handleUnlockAdminPin(modalAdminPin.trim());
                     setModalAdminPin('');
-                    setActivationSuccess('Accès Total Administrateur activé.');
+                    setActivationSuccess(isAr ? 'تم تفعيل صلاحية المشرف الكاملة.' : 'Accès Total Administrateur activé.');
                     setTimeout(() => setShowActivationModal(false), 700);
                   } catch (err) {
-                    setActivationError(err instanceof Error ? err.message : 'PIN Admin incorrect.');
+                    setActivationError(
+                      err instanceof Error
+                        ? err.message
+                        : isAr
+                          ? 'رمز PIN المشرف غير صحيح.'
+                          : 'PIN Admin incorrect.'
+                    );
                   } finally {
                     setModalAdminBusy(false);
                   }
@@ -1621,7 +1709,7 @@ export default function App() {
                   type="password"
                   value={modalAdminPin}
                   onChange={(e) => setModalAdminPin(e.target.value)}
-                  placeholder="Accès Administrateur (PIN)"
+                  placeholder={isAr ? 'دخول المشرف (PIN)' : 'Accès Administrateur (PIN)'}
                   className="flex-1 h-9 px-3 text-xs font-mono-tabular border border-slate-200 rounded-lg"
                 />
                 <button
@@ -1629,14 +1717,14 @@ export default function App() {
                   disabled={modalAdminBusy}
                   className="h-9 px-3 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg whitespace-nowrap"
                 >
-                  {modalAdminBusy ? '...' : 'Admin'}
+                  {modalAdminBusy ? '...' : (isAr ? 'مشرف' : 'Admin')}
                 </button>
               </form>
             )}
           </div>
         </div>
       )}
-      <OfflineIndicator />
+      <OfflineIndicator uiLang={uiLang} />
     </div>
   );
 }

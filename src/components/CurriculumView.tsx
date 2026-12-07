@@ -7,8 +7,10 @@ import {
   SUBJECT_META,
 } from '../data/algerianCurriculum';
 import { LevelType, SubjectType, TrimesterType } from '../types';
+import { getSubjectLabel, UiLang } from '../utils/i18n';
 
 interface CurriculumViewProps {
+  uiLang?: UiLang;
   onSelectTopicForAtelier: (params: {
     subject: SubjectType;
     level: LevelType;
@@ -18,21 +20,24 @@ interface CurriculumViewProps {
   }) => void;
 }
 
-export const CurriculumView: React.FC<CurriculumViewProps> = ({ onSelectTopicForAtelier }) => {
+export const CurriculumView: React.FC<CurriculumViewProps> = ({ uiLang = 'fr', onSelectTopicForAtelier }) => {
+  const isAr = uiLang === 'ar';
   const [selectedSubject, setSelectedSubject] = useState<SubjectType>('Mathématiques');
   const [selectedLevel, setSelectedLevel] = useState<LevelType>('4AM');
 
   const topics = ALGERIAN_CEM_CURRICULUM[selectedSubject][selectedLevel] || [];
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div dir={isAr ? 'rtl' : 'ltr'} className={`max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 ${isAr ? 'font-arabic' : ''}`}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Programme officiel du Moyen (CEM Algérie)
+            {isAr ? 'المنهاج الرسمي للتعليم المتوسط (الجزائر)' : 'Programme officiel du Moyen (CEM Algérie)'}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Progression officielle 2e génération (1AM à 4AM / BEM). Cliquez sur un chapitre pour générer le cours, la fiche ou le sujet d’examen.
+            {isAr
+              ? 'التدرج السنوي للجيل الثاني (من 1 متوسط إلى 4 متوسط / شهادة التعليم المتوسط). اختر وحدة لتحضير الدرس أو الاختبار.'
+              : 'Progression officielle 2e génération (1AM à 4AM / BEM). Cliquez sur un chapitre pour générer le cours, la fiche ou le sujet d’examen.'}
           </p>
         </div>
 
@@ -67,7 +72,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({ onSelectTopicFor
                 : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            {subj}
+            {getSubjectLabel(subj, uiLang)}
           </button>
         ))}
       </div>
@@ -82,7 +87,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({ onSelectTopicFor
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>
-                  {selectedLevel} · {selectedSubject} · {topic.trimester}
+                  {selectedLevel} · {getSubjectLabel(selectedSubject, uiLang)} · {topic.trimester}
                 </span>
                 <GraduationCap className="w-4 h-4 text-slate-400" />
               </div>
@@ -129,8 +134,8 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({ onSelectTopicFor
               }
               className="w-full h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <span>Préparer dans l’Atelier IA</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>{isAr ? 'التحضير في الورشة الذكية' : 'Préparer dans l’Atelier IA'}</span>
+              <ArrowRight className={`w-3.5 h-3.5 ${isAr ? 'rotate-180' : ''}`} />
             </button>
           </article>
         ))}
