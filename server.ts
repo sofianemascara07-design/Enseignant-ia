@@ -44,7 +44,7 @@ const firebaseConfig: FirebaseAppletConfig = (() => {
   return {};
 })();
 
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '20mb' }));
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://ace-gist-l0z9n.web.app',
@@ -564,7 +564,7 @@ function safeParseJson<T>(raw: string | undefined): T {
 async function generateWithBoost(
   ai: GoogleGenAI,
   params: {
-    contents: string;
+    contents: string | { parts: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
     systemInstruction?: string;
     responseSchema: Record<string, unknown>;
     thinkingLevel?: ThinkingLevel;
@@ -572,7 +572,7 @@ async function generateWithBoost(
 ) {
   const callModel = async (model: string, thinkingLevel: ThinkingLevel) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 50000);
+    const timer = setTimeout(() => controller.abort(), 55000);
     const effectiveThinking =
       model === 'gemini-3.1-flash-lite'
         ? ThinkingLevel.MINIMAL
@@ -580,7 +580,7 @@ async function generateWithBoost(
     try {
       return await ai.models.generateContent({
         model,
-        contents: params.contents,
+        contents: params.contents as Parameters<typeof ai.models.generateContent>[0]['contents'],
         config: {
           abortSignal: controller.signal,
           thinkingConfig: { thinkingLevel: effectiveThinking },
@@ -604,9 +604,9 @@ async function generateWithBoost(
     console.warn(`Primary model ${PRIMARY_TEXT_MODEL} issue (${msg}), switching to ${FALLBACK_TEXT_MODEL}...`);
     try {
       return await callModel(FALLBACK_TEXT_MODEL, ThinkingLevel.LOW);
-    } catch (fallbackErr) {
+    } catch {
       await new Promise((r) => setTimeout(r, 700));
-      return await callModel(FALLBACK_TEXT_MODEL, ThinkingLevel.LOW);
+      return await callModel(PRIMARY_TEXT_MODEL, ThinkingLevel.MINIMAL);
     }
   }
 }
@@ -623,6 +623,12 @@ function getFriendlyGeminiError(error: unknown): { status: number; message: stri
     return {
       status: 429,
       message: 'Quota API Gemini temporairement atteint. Veuillez réessayer dans quelques instants.',
+    };
+  }
+  if (raw.includes('UNAVAILABLE') || raw.includes('503') || raw.includes('high demand')) {
+    return {
+      status: 503,
+      message: 'Service IA momentanément très sollicité. Veuillez réessayer dans quelques secondes.',
     };
   }
   return {
@@ -2071,6 +2077,276 @@ app.post('/api/ai/tts-english', async (req, res) => {
     }
   } catch (error) {
     console.error('Error in /api/ai/tts-english:', error);
+    const { status, message } = getFriendlyGeminiError(error);
+    return res.status(status).json({ error: message });
+  }
+});
+
+app.post('/api/ai/ocr-gradebook', async (req, res) => {
+  const access = await checkAiAccess(req);
+  if (!access.allowed) {
+    return res.status(access.status).json({ error: access.message, locked: true });
+  }
+
+  try {
+    const {
+      imageBase64,
+      mimeType = 'image/jpeg',
+      className = '',
+      subject = '',
+      trimester = 'T1',
+    } = req.body ?? {};
+
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      return res.status(400).json({ error: 'Image du carnet de notes requise.' });
+    }
+
+    const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, '').trim();
+    if (!cleanBase64) {
+      return res.status(400).json({ error: 'Image vide ou invalide.' });
+    }
+
+    const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
+    const safeMime = allowedMimes.includes(String(mimeType).toLowerCase())
+      ? String(mimeType).toLowerCase() === 'image/jpg'
+        ? 'image/jpeg'
+        : String(mimeType).toLowerCase()
+      : 'image/jpeg';
+
+    const ai = getGeminiClient();
+
+    const ocrPrompt = `Tu es un expert en numérisation OCR de carnets de notes et relevés scolaires algériens (CEM — Collège d'Enseignement Moyen, notation sur 20).
+
+Analyse attentivement cette image (ou document) de carnet de notes / liste d'élèves.
+Contexte indiqué par l'enseignant : Classe "${className || 'Non précisée'}", Matière "${subject || 'Non précisée'}", Trimestre "${trimester}".
+
+Extrais CHAQUE élève visible ligne par ligne avec une fidélité maximale :
+- fullName : Nom et prénom exacts de l'élève (conserve fidèlement l'écriture arabe ou latine telle qu'elle figure sur la feuille).
+- continuous : Note d'évaluation continue /20 (souvent intitulée Éval, CC, Oral, Activités, التقويم المستمر). Mettre null si absente/illisible/vide.
+- devoir : Note du devoir /20 (الفرض). Si deux devoirs sont présents et qu'aucune colonne moyenne devoir n'est séparée, prends le devoir principal ou la moyenne des devoirs. Mettre null si absent.
+- exam : Note de composition / examen /20 (الاختبار). Mettre null si absent.
+- reportedAverage : La moyenne déjà inscrite sur le carnet de notes /20 (المعدل) si elle est présente sur la feuille, sinon null.
+- remarks : Observation ou remarque manuscrite éventuelle (ex: "Absent", "Dispensé", "Raturé", "Illisible"), sinon "".
+
+Règles strictes OCR :
+- Les notes sont sur 20 (ex: 14.5, 08.75, 16). Convertis les virgules françaises (14,5) en point décimal (14.5).
+- N'invente JAMAIS de note manquante : laisse null si la case est vide ou barrée.
+- Si tu repères le nom de la classe ou de la matière dans l'en-tête du carnet, renseigne detectedClassName et detectedSubject.`;
+
+    const response = await generateWithBoost(ai, {
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType: safeMime,
+              data: cleanBase64,
+            },
+          },
+          { text: ocrPrompt },
+        ],
+      },
+      systemInstruction:
+        'Tu es un moteur OCR scolaire haute précision pour les carnets de notes algériens (français et arabe). Retourne uniquement un JSON strict et exact.',
+      thinkingLevel: ThinkingLevel.LOW,
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          detectedClassName: { type: Type.STRING },
+          detectedSubject: { type: Type.STRING },
+          ocrConfidenceNote: { type: Type.STRING },
+          students: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                fullName: { type: Type.STRING },
+                continuous: { type: Type.NUMBER, nullable: true },
+                devoir: { type: Type.NUMBER, nullable: true },
+                exam: { type: Type.NUMBER, nullable: true },
+                reportedAverage: { type: Type.NUMBER, nullable: true },
+                remarks: { type: Type.STRING },
+              },
+              required: ['fullName', 'continuous', 'devoir', 'exam', 'reportedAverage', 'remarks'],
+            },
+          },
+        },
+        required: ['detectedClassName', 'detectedSubject', 'ocrConfidenceNote', 'students'],
+      },
+    });
+
+    const parsed = safeParseJson<{
+      detectedClassName?: string;
+      detectedSubject?: string;
+      ocrConfidenceNote?: string;
+      students?: Array<{
+        fullName?: string;
+        continuous?: number | null;
+        devoir?: number | null;
+        exam?: number | null;
+        reportedAverage?: number | null;
+        remarks?: string;
+      }>;
+    }>(response.text);
+
+    return res.json({
+      detectedClassName: parsed.detectedClassName || '',
+      detectedSubject: parsed.detectedSubject || '',
+      ocrConfidenceNote: parsed.ocrConfidenceNote || '',
+      students: Array.isArray(parsed.students) ? parsed.students : [],
+    });
+  } catch (error) {
+    console.error('Error in /api/ai/ocr-gradebook:', error);
+    const { status, message } = getFriendlyGeminiError(error);
+    return res.status(status).json({ error: message });
+  }
+});
+
+app.post('/api/ai/voice-gradebook', async (req, res) => {
+  const access = await checkAiAccess(req);
+  if (!access.allowed) {
+    return res.status(access.status).json({ error: access.message, locked: true });
+  }
+
+  try {
+    const {
+      audioBase64,
+      mimeType = 'audio/webm',
+      transcriptText = '',
+      mode = 'both',
+      existingStudents = [],
+    } = req.body ?? {};
+
+    let effectiveTranscript = typeof transcriptText === 'string' ? transcriptText.trim() : '';
+    const ai = getGeminiClient();
+
+    if (!effectiveTranscript && typeof audioBase64 === 'string' && audioBase64.trim()) {
+      const cleanAudio = audioBase64.replace(/^data:[^;]+;base64,/, '').trim();
+      const safeAudioMime = String(mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm';
+      const audioPart = {
+        inlineData: {
+          mimeType: safeAudioMime,
+          data: cleanAudio,
+        },
+      };
+
+      const apiKey = process.env.GEMINI_API_KEY;
+      const aiBeta = apiKey
+        ? new GoogleGenAI({
+            apiKey,
+            apiVersion: 'v1beta',
+            httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+          })
+        : ai;
+
+      const transcribeAttempts: Array<{ client: GoogleGenAI; model: string }> = [
+        { client: aiBeta, model: 'gemini-3.5-transcribe' },
+        { client: ai, model: PRIMARY_TEXT_MODEL },
+        { client: ai, model: FALLBACK_TEXT_MODEL },
+      ];
+      let lastTxErr: unknown = null;
+      for (const attempt of transcribeAttempts) {
+        try {
+          const txResp = await attempt.client.models.generateContent({
+            model: attempt.model,
+            contents: {
+              parts: [
+                audioPart,
+                {
+                  text: 'Transcris exactement cette dictée vocale d’un enseignant algérien (français et/ou arabe) donnant des noms d’élèves et leurs notes sur 20. Conserve fidèlement les noms propres et tous les nombres (ex: 14,5 ou 14.5). Retourne uniquement la transcription brute.',
+                },
+              ],
+            },
+            config: {
+              abortSignal: AbortSignal.timeout(15000),
+            },
+          });
+          effectiveTranscript = (txResp.text || '').trim();
+          if (effectiveTranscript) break;
+        } catch (err) {
+          lastTxErr = err;
+          console.warn(`Audio transcription model ${attempt.model} failed, trying next:`, err);
+        }
+      }
+      if (!effectiveTranscript && lastTxErr) {
+        throw lastTxErr;
+      }
+    }
+
+    if (!effectiveTranscript) {
+      return res.status(400).json({ error: 'Aucune dictée vocale ou audio détecté. Parlez distinctement puis réessayez.' });
+    }
+
+    const knownNamesList = Array.isArray(existingStudents)
+      ? existingStudents.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 80)
+      : [];
+
+    const parsePrompt = `Analyse la dictée vocale suivante d'un enseignant algérien du CEM et transforme-la en liste structurée d'élèves et de notes (/20).
+
+Dictée entendue :
+"""
+${effectiveTranscript}
+"""
+
+Mode demandé : ${mode === 'names_only' ? 'Liste des noms d’élèves uniquement' : mode === 'grades_only' ? 'Mise à jour des notes pour des élèves déjà listés' : 'Noms des élèves et leurs notes'}
+Élèves déjà présents dans le tableau (pour correspondance orthographique si le nom dicté ressemble) : ${JSON.stringify(knownNamesList)}
+
+Règles :
+1. Extrais chaque élève mentionné :
+   - fullName : Nom et prénom propres (avec majuscules ou écriture arabe fidèle ; si le nom correspond clairement à un élève déjà présent dans la liste fournie, réutilise l'orthographe exacte de la liste).
+   - continuous : note d'évaluation continue (/20) ou null si non mentionnée.
+   - devoir : note de devoir (/20) ou null si non mentionnée.
+   - exam : note d'examen / composition (/20) ou null si non mentionnée.
+   - reportedAverage : moyenne annoncée explicitement ou null.
+   - remarks : remarque orale éventuelle (ex: "absent"), sinon "".
+2. Si l'enseignant dicte 3 nombres après un nom sans préciser (ex: "Amine Benali 14 15 16"), associe dans l'ordre : continuous=14, devoir=15, exam=16.
+3. S'il ne dicte que des noms ("Liste des élèves : Yacine, Sara, Amine..."), laisse toutes les notes à null.
+4. S'il dit "virgule" ou "et demi" (ex: "14 et demi", "12 virgule 25"), convertis en nombre (14.5, 12.25).`;
+
+    const parsedResp = await generateWithBoost(ai, {
+      contents: parsePrompt,
+      systemInstruction:
+        'Tu es un assistant scolaire algérien expert en saisie vocale de listes d’élèves et de notes CEM.',
+      thinkingLevel: ThinkingLevel.LOW,
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          students: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                fullName: { type: Type.STRING },
+                continuous: { type: Type.NUMBER, nullable: true },
+                devoir: { type: Type.NUMBER, nullable: true },
+                exam: { type: Type.NUMBER, nullable: true },
+                reportedAverage: { type: Type.NUMBER, nullable: true },
+                remarks: { type: Type.STRING },
+              },
+              required: ['fullName', 'continuous', 'devoir', 'exam', 'reportedAverage', 'remarks'],
+            },
+          },
+        },
+        required: ['students'],
+      },
+    });
+
+    const parsed = safeParseJson<{
+      students?: Array<{
+        fullName?: string;
+        continuous?: number | null;
+        devoir?: number | null;
+        exam?: number | null;
+        reportedAverage?: number | null;
+        remarks?: string;
+      }>;
+    }>(parsedResp.text);
+
+    return res.json({
+      heardTranscript: effectiveTranscript,
+      students: Array.isArray(parsed.students) ? parsed.students : [],
+    });
+  } catch (error) {
+    console.error('Error in /api/ai/voice-gradebook:', error);
     const { status, message } = getFriendlyGeminiError(error);
     return res.status(status).json({ error: message });
   }

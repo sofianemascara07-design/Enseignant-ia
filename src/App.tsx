@@ -31,6 +31,7 @@ import { CorrespondentsView } from './components/CorrespondentsView';
 import { CurriculumView } from './components/CurriculumView';
 import { SheetHeaderConfig } from './components/DocumentSheet';
 import { FlashcardsView } from './components/FlashcardsView';
+import { GradesOcrView } from './components/GradesOcrView';
 import { LibraryView } from './components/LibraryView';
 import { VideoStudioView } from './components/VideoStudioView';
 import { OfflineIndicator, PWAInstallAndShareControl } from './components/PWAInstallButton';
@@ -55,7 +56,7 @@ import {
 import { ADMIN_PIN_STORAGE_KEY, ADMIN_TOKEN_STORAGE_KEY, buildApiHeaders, getApiBase, parseJsonSafe } from './utils/authHeaders';
 import { makeSubscriberIdForEmail, normalizeSubscriberEmail } from './utils/subscriberId';
 
-type AppTab = 'atelier' | 'flashcards' | 'videos' | 'library' | 'correspondents' | 'curriculum';
+type AppTab = 'atelier' | 'flashcards' | 'videos' | 'grades' | 'library' | 'correspondents' | 'curriculum';
 
 const ADMIN_EMAIL = 'sofianemascara07@gmail.com';
 
@@ -590,7 +591,15 @@ export default function App() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Connexion Google annulée ou bloquée.');
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('auth/unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'ce domaine';
+        setAuthError(
+          `Domaine non autorisé (${host}). Ajoutez "${host}" dans Firebase Console → Authentication → Settings → Authorized domains (ou déverrouillez en Admin avec le bouclier PIN 202607).`
+        );
+      } else {
+        setAuthError(msg || 'Connexion Google annulée ou bloquée.');
+      }
     }
   };
 
@@ -1060,6 +1069,7 @@ export default function App() {
     { id: 'atelier', label: 'Atelier IA' },
     { id: 'flashcards', label: 'Flashcards' },
     { id: 'videos', label: 'Vidéos Anglais' },
+    { id: 'grades', label: 'Notes OCR' },
     { id: 'library', label: 'Bibliothèque' },
     { id: 'correspondents', label: 'Correspondants' },
     { id: 'curriculum', label: 'Programme CEM' },
@@ -1295,6 +1305,19 @@ export default function App() {
               }));
               setActiveTab('atelier');
             }}
+          />
+        )}
+
+        {activeTab === 'grades' && (
+          <GradesOcrView
+            isAdmin={isAdmin}
+            isLicensed={isLicensed}
+            adminToken={adminToken}
+            licenseCode={licenseInfo?.code || null}
+            trialsUsed={trialsUsed}
+            maxTrials={MAX_FREE_TRIALS}
+            onIncrementTrial={handleIncrementTrial}
+            onOpenActivationModal={() => setShowActivationModal(true)}
           />
         )}
 
