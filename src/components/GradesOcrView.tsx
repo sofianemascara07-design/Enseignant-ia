@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import { LevelType, SubjectType, TrimesterType } from '../types';
 import { buildApiHeaders, getApiBase, parseJsonSafe } from '../utils/authHeaders';
+import { exportFilledImportedWorkbook, ImportedExcelRow } from '../utils/excelGradebook';
 import { getSubjectLabel, UiLang } from '../utils/i18n';
+import { ExcelImportModal, ImportedExcelTemplateMeta } from './ExcelImportModal';
 
 export interface GradeStudentRow {
   id: string;
@@ -31,6 +33,7 @@ export interface GradeStudentRow {
   exam: number | null;
   reportedAverage: number | null;
   remarks: string;
+  excelRowIndex?: number;
 }
 
 type AverageFormula = 'cem_official' | 'simple' | 'custom';
@@ -90,7 +93,26 @@ function normalizeNameForMatch(name: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
     .replace(/\s+/g, ' ');
+}
+
+function findMatchingStudentRowIndex(existingRows: GradeStudentRow[], candidateName: string): number {
+  const norm = normalizeNameForMatch(candidateName);
+  if (!norm) return -1;
+
+  const exactIdx = existingRows.findIndex((r) => normalizeNameForMatch(r.fullName) === norm);
+  if (exactIdx !== -1) return exactIdx;
+
+  // Fallback: match regardless of Last-First vs First-Last order (e.g. "BENALI Amine" vs "Amine Benali")
+  const candidateTokens = norm.split(' ').filter(Boolean).sort().join('|');
+  if (!candidateTokens.includes('|')) return -1;
+  return existingRows.findIndex((r) => {
+    const existingTokens = normalizeNameForMatch(r.fullName).split(' ').filter(Boolean).sort().join('|');
+    return existingTokens === candidateTokens;
+  });
 }
 
 function parseGradeInput(raw: string): number | null {
@@ -405,6 +427,10 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
   const [copiedExcel, setCopiedExcel] = useState(false);
   const [conformityCheckedAt, setConformityCheckedAt] = useState<string | null>(null);
 
+  // Excel Numérisation Import Modal state
+  const [showExcelImportModal, setShowExcelImportModal] = useState(false);
+  const [activeExcelTemplate, setActiveExcelTemplate] = useState<ImportedExcelTemplateMeta | null>(null);
+
   useEffect(() => {
     return () => {
       try {
@@ -580,6 +606,7 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
       exam?: number | null;
       reportedAverage?: number | null;
       remarks?: string;
+      excelRowIndex?: number;
     }>,
     replaceExisting: boolean
   ) => {
@@ -594,6 +621,7 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
             ? round2(item.reportedAverage)
             : null,
         remarks: String(item.remarks || '').trim(),
+        excelRowIndex: item.excelRowIndex,
       }))
       .filter((item) => item.fullName.length > 0);
 
@@ -618,8 +646,7 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
     setRows((prev) => {
       const next = [...prev];
       for (const item of cleanIncoming) {
-        const norm = normalizeNameForMatch(item.fullName);
-        const matchIdx = next.findIndex((existing) => normalizeNameForMatch(existing.fullName) === norm);
+        const matchIdx = findMatchingStudentRowIndex(next, item.fullName);
         if (matchIdx !== -1) {
           const cur = next[matchIdx];
           next[matchIdx] = {
@@ -629,6 +656,7 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
             exam: item.exam !== null ? item.exam : cur.exam,
             reportedAverage: item.reportedAverage !== null ? item.reportedAverage : cur.reportedAverage,
             remarks: item.remarks || cur.remarks,
+            excelRowIndex: cur.excelRowIndex ?? item.excelRowIndex,
           };
         } else {
           next.push({ id: makeRowId(), ...item });
@@ -638,6 +666,63 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
     });
 
     return cleanIncoming.length;
+  };
+
+  const handleImportExcelStudents = (params: {
+    students: ImportedExcelRow[];
+    replaceExisting: boolean;
+    detectedClassName?: string;
+    templateMeta?: ImportedExcelTemplateMeta;
+  }) => {
+    setErrorMsg(null);
+    const count = mergeExtractedStudents(params.students, params.replaceExisting);
+    if (params.detectedClassName && !/^Feuil|^Sheet|^ورقة/i.test(params.detectedClassName)) {
+      setClassName(params.detectedClassName);
+    }
+    if (params.templateMeta) {
+      setActiveExcelTemplate(params.templateMeta);
+    } else if (params.replaceExisting) {
+      setActiveExcelTemplate(null);
+    }
+    setConformityCheckedAt(
+      new Date().toLocaleTimeString(isAr ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })
+    );
+    setStatusMsg(
+      isAr
+        ? `تم شحن ملف الرقمنة بنجاح: ${count} تلميذ من ورقة "${params.templateMeta?.sheetName || params.detectedClassName || ''}". يمكنك الآن ملء النقاط بالكاميرا (OCR) أو بالصوت أو يدوياً.`
+        : `Fichier Numérisation chargé : ${count} élève(s) importé(s). Remplissez maintenant les notes par OCR, dictée vocale ou saisie directe.`
+    );
+  };
+
+  const handleExportBackToImportedExcel = () => {
+    if (!activeExcelTemplate) return;
+    setErrorMsg(null);
+    try {
+      const count = exportFilledImportedWorkbook({
+        buffer: activeExcelTemplate.buffer,
+        sheetName: activeExcelTemplate.sheetName,
+        headerRowIndex: activeExcelTemplate.headerRowIndex,
+        mapping: activeExcelTemplate.mapping,
+        rows: rows.map((r) => ({
+          ...r,
+          computedAverage: computedMap.get(r.id) ?? null,
+        })),
+        originalFileName: activeExcelTemplate.fileName,
+      });
+      setStatusMsg(
+        isAr
+          ? `تم ملء وتصدير ${count} تلميذ داخل ملف الرقمنة الأصلي (${activeExcelTemplate.fileName}).`
+          : `Fichier Numérisation rempli et téléchargé (${count} élève(s) mis à jour dans ${activeExcelTemplate.fileName}).`
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : isAr
+            ? 'تعذر التصدير إلى ملف الرقمنة المستورد.'
+            : 'Erreur lors de l’export dans le fichier Excel importé.'
+      );
+    }
   };
 
   const handleSelectOcrFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1196,6 +1281,19 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowExcelImportModal(true)}
+            className="h-9 px-3.5 rounded-lg border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold inline-flex items-center gap-1.5"
+            title={
+              isAr
+                ? 'شحن ملف الرقمنة (Excel) من الهاتف أو الحاسوب لملء النقاط'
+                : 'Importer un fichier Excel des classes depuis téléphone ou PC (شحن ملف الرقمنة)'
+            }
+          >
+            <Upload className="w-3.5 h-3.5 text-emerald-700" />
+            <span>{isAr ? 'شحن ملف الرقمنة' : 'شحن ملف الرقمنة · Excel'}</span>
+          </button>
+          <button
+            type="button"
             onClick={handleRunConformityCheck}
             className="h-9 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5"
           >
@@ -1222,6 +1320,20 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
             <Download className="w-3.5 h-3.5" />
             <span>CSV</span>
           </button>
+          {activeExcelTemplate && (
+            <button
+              type="button"
+              onClick={handleExportBackToImportedExcel}
+              className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              <span>
+                {isAr
+                  ? 'تصدير داخل ملف الرقمنة (.xlsx)'
+                  : 'Exporter dans fichier Numérisation (.xlsx)'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportExcelXlsx}
@@ -1232,6 +1344,46 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Active Numérisation Excel Template Banner */}
+      {activeExcelTemplate && (
+        <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span className="truncate">
+              {isAr ? (
+                <>
+                  <strong>قالب الرقمنة النشط:</strong>{' '}
+                  <span className="font-mono-tabular">{activeExcelTemplate.fileName}</span> · الورقة:{' '}
+                  <strong>{activeExcelTemplate.sheetName}</strong>
+                </>
+              ) : (
+                <>
+                  <strong>Modèle Numérisation (شحن ملف الرقمنة) actif :</strong>{' '}
+                  <span className="font-mono-tabular">{activeExcelTemplate.fileName}</span> · Feuille :{' '}
+                  <strong>{activeExcelTemplate.sheetName}</strong>
+                </>
+              )}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowExcelImportModal(true)}
+              className="h-7 px-2.5 rounded-md bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 font-semibold"
+            >
+              {isAr ? 'تغيير الورقة / الملف' : 'Changer feuille / fichier'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveExcelTemplate(null)}
+              className="text-emerald-700 hover:underline"
+            >
+              {isAr ? 'فصل القالب' : 'Détacher'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Feedback Banner */}
       {(errorMsg || statusMsg) && (
@@ -1709,7 +1861,15 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
               {isAr ? 'اضغط على أي خانة للتعديل المباشر' : 'Cliquez sur n’importe quelle cellule pour corriger directement'}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowExcelImportModal(true)}
+              className="h-8 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+              <span>{isAr ? 'شحن ملف الرقمنة' : 'شحن ملف الرقمنة · Excel'}</span>
+            </button>
             <button
               type="button"
               onClick={() =>
@@ -1737,8 +1897,8 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
                 setRows([]);
                 setStatusMsg(
                   isAr
-                    ? 'تم تفريغ الجدول. يمكنك مسح دفتر نقاط جديد أو الإملاء بالصوت.'
-                    : 'Tableau vidé. Importez un carnet ou dictez une nouvelle liste.'
+                    ? 'تم تفريغ الجدول. يمكنك شحن ملف الرقمنة أو مسح دفتر نقاط جديد أو الإملاء بالصوت.'
+                    : 'Tableau vidé. Chargez un fichier Numérisation (Excel), scannez un carnet ou dictez une liste.'
                 );
               }}
               className="h-8 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium inline-flex items-center gap-1.5"
@@ -1899,6 +2059,13 @@ export const GradesOcrView: React.FC<GradesOcrViewProps> = ({
           </table>
         </div>
       </section>
+
+      <ExcelImportModal
+        isOpen={showExcelImportModal}
+        uiLang={uiLang}
+        onClose={() => setShowExcelImportModal(false)}
+        onImportStudents={handleImportExcelStudents}
+      />
     </div>
   );
 };
